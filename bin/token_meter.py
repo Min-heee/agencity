@@ -1,11 +1,15 @@
-"""token-meter 숫자 세기 — token-meter의 collect.mjs(커밋 d76ad51)를 파이썬으로 옮긴 것.
+"""코드하이츠 숫자 세기 — codeheights(옛 token-meter)의 collect.mjs를 파이썬으로 옮긴 것.
+맞춘 판: main f9292fa에 PR #3(cd53b98: Claude 단가는 날짜를 뗀 이름으로도, Gemini 단가는 가장 긴 접두어로,
+Codex 응답 수는 기간 안만)과 PR #2(4ce0051: __proto__·constructor 같은 모델 이름도 보통 이름으로)를 차례로 합친 것.
 
 python3 -I bin/token_meter.py                  # 내 토큰 요약(아무것도 올리지 않아요)
 python3 -I bin/token_meter.py --json           # gist에 올라갈 token-meter.json 그대로(--login <아이디>를 주면 그 아이디로)
 python3 -I bin/token_meter.py --dir <claude> --codex-dir <codex> --gemini-dir <gemini>   # 다른 폴더에서 세기
 
-Node·gh 없이 에이전시티 안에서 token-meter에 참가하려고 옮겼어요. 기준은 늘 collect.mjs예요.
-collect.mjs가 바뀌면 여기를 똑같이 고치고, 맨 위 커밋을 바꾸고, 아래처럼 다시 맞춰 봐요.
+Node·gh 없이 에이전시티 안에서 코드하이츠에 참가하려고 옮겼어요. 기준은 늘 collect.mjs예요.
+collect.mjs가 바뀌면 여기를 똑같이 고치고, 맨 위 판을 바꾸고, 아래처럼 다시 맞춰 봐요(tests/test_token_meter.py의
+CollectParity가 이 절차를 그대로 돌려요: COLLECT_MJS=<collect.mjs 경로>, 저장소 맨 위에 collect.mjs가 있으면 그것).
+--since·--until·--tool은 없어요. 늘 collect.mjs --publish를 그 셋 없이 돌린 것(전체 기간, 세 도구)과 같아요.
 build_doc()은 collect.mjs --publish가 올릴 문서(dict), serialize()는 올릴 글(바이트까지 같아요)이에요.
 
 읽는 것: ~/.claude/projects, ~/.codex/sessions·archived_sessions, ~/.gemini/tmp/…/chats 로그의
@@ -22,8 +26,9 @@ build_doc()은 따로 띄운 파이썬에서 세서, 그 메모리는 부른 쪽
   3. 같은 HOME·TZ로 serialize(build_doc(<아이디>, now=<그 updatedAt>))를 만들어 남긴 token-meter.json과 바이트까지 견줘요.
      다른 것은 기록마다의 generatedAt(collect.mjs가 센 시각, updatedAt보다 몇 ms 앞)뿐이라 그것만 맞춰요.
 JS와 일부러 맞춘 것: JSON.parse(NaN·Infinity 거절, 숫자는 모두 double), 없는 칸(undefined)과 null의 차이, Map·Set 열쇠,
-모델 이름이 constructor·toString 같은 Object.prototype 이름일 때(모델별에서 빠지고 환산액이 0), 정렬 순서,
-new Date(…).toLocaleDateString('sv-SE')(이 컴퓨터 시간대), 시간대 이름의 ICU 표기.
+정렬 순서, new Date(…).toLocaleDateString('sv-SE')(이 컴퓨터 시간대), 시간대 이름의 ICU 표기.
+모델 이름이 __proto__·constructor·toString이어도 collect.mjs(PR #2 뒤)처럼 따로 세고 기본 단가로 환산해요(estimated).
+공개할 때 __proto__만 "(other)"로 가요(순위판이 그 이름을 받지 않아요).
 다른 것: V8의 옛 날짜 꼴('Aug 1, 2026'·'2026-08-01 10:00')은 못 읽은 날짜로, 1000단쯤 넘게 겹친 JSON 줄은 건너뛰어요
 (세 도구 로그에는 없는 꼴). 날짜는 OS의 시간대 자료(time.localtime)로, Node는 자기 ICU 자료로 셈해요. 두 자료의 판이
 다르면(예: OS 2026e·Node 26의 ICU 2026a, Africa/Casablanca의 2026년 끝 규칙) 자정 가까운 기록이 다른 날로 갈 수 있어요.
@@ -31,8 +36,6 @@ OS와 ICU가 다르게 알아듣는 TZ 값도 그래요: posix/·right/로 시�
 여기서는 UTC로, 리눅스 right/는 윤초만큼 27초 안에서 달라요), ICU만 아는 옛 이름(US/Pacific-New·SystemV/…),
 숫자 뒤에 글자가 더 붙은 POSIX 꼴(EST5EDT,M3.2.0,M11.1.0·<+09>-9 — ICU는 버리고 /etc/localtime을 써요).
 TZ가 없거나 보통 IANA 이름이면 같아요.
-모델 이름이 __proto__이면 collect.mjs --publish는 gh를 못 띄우고 실패해요(d76ad51의 버그) — 여기서는 collect.mjs가
-그때까지 센 값(--json-only)과 같게 셈해요.
 """
 import argparse
 import json
@@ -47,9 +50,9 @@ from decimal import Decimal
 from urllib.parse import quote
 
 SCHEMA = 1
-REPO = "Min-heee/token-meter"
-GIST_FILE = "token-meter.json"
-GIST_DESCRIPTION = "token-meter — AI coding agent token usage (numbers only)"
+REPO = "Min-heee/codeheights"
+GIST_FILE = "token-meter.json"   # 파일 이름은 그대로예요(gist는 이 이름으로 찾아요)
+GIST_DESCRIPTION = "Code Heights — AI coding agent token usage"   # 참가자의 공개 gist 페이지에 보이는 설명
 MAX_GIST_BYTES = 256 * 1024
 MAX_MODELS = 100   # 순위판·참가 검사가 받는 모델 수 상한
 TOOLS = ("claude", "codex", "gemini")
@@ -114,10 +117,7 @@ LOGIN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}\Z")
 
 # ── JS 흉내 ─────────────────────────────────────────────────────────────
 _UNDEF = object()   # 칸이 없음(undefined). null(None)과 달라요: new Date(null)은 1970-01-01, null - 0은 0이에요.
-_PROTO = frozenset(("constructor", "__defineGetter__", "__defineSetter__", "hasOwnProperty", "__lookupGetter__",
-                    "__lookupSetter__", "isPrototypeOf", "propertyIsEnumerable", "toString", "valueOf", "__proto__",
-                    "toLocaleString"))   # {}[이 이름]은 Object.prototype 것이 나와요
-_NAN_RATE = {"in": math.nan, "out": math.nan, "cached": math.nan}   # 위 이름의 단가는 undefined → 환산액 NaN
+# 단가표·byModel은 collect.mjs에서 원형 없는 객체(__proto__: null, Object.create(null))라 dict와 같아요.
 
 
 def _no_const(s):
@@ -284,16 +284,18 @@ def _js_items(d):
     return [(k, d[k]) for k in idx] + [(k, d[k]) for k in d if not _is_index(k)]
 
 
-def _price(table, key, fallback):
-    if key in table:
-        return table[key]
-    return _NAN_RATE if key in _PROTO else fallback
+_DATE_TAIL = re.compile(r"-[0-9]{8}\Z")   # JS /-\d{8}$/: 숫자는 ASCII만, 끝은 글 끝만(\n 앞이 아니에요)
+
+
+def _claude_price(model):
+    """collect.mjs의 priceOf: 이름이 똑같은 단가가 없으면 끝의 -YYYYMMDD를 떼고 다시 찾아요
+    (로그에는 claude-haiku-4-5-20251001처럼 날짜가 붙어 와요). 없으면 None — 환산은 기본 단가, estimated예요."""
+    p = CLAUDE_PRICES.get(model)
+    return p if p is not None else CLAUDE_PRICES.get(_DATE_TAIL.sub("", model, count=1))
 
 
 def _model_slot(by_model, key):
-    """byModel[key] ||= blank(). Object.prototype 이름이면 모델별에 남지 않아요(None)."""
-    if key in _PROTO:
-        return None
+    """byModel[key] ||= blank()."""
     m = by_model.get(key)
     if m is None:
         m = by_model[key] = _blank()
@@ -624,7 +626,8 @@ def _claude(root):
     totals, by_model, by_day = _blank(), {}, {}
     sessions, agents, split, unknown = set(), set(), {"main": 0.0, "sub": 0.0}, 0.0
     for model, day, fast, ses, sub, agent, inp, out, w5, w1, rd in recs.values():
-        p = _price(CLAUDE_PRICES, model, CLAUDE_FALLBACK)
+        price = _claude_price(model)   # byModel 열쇠는 로그에 적힌 이름 그대로(날짜를 떼지 않아요)
+        p = price or CLAUDE_FALLBACK
         rt = p["fast"] if fast and "fast" in p else p["intro"] if "intro" in p and day and day <= p["introUntil"] else p
         cost = (inp / 1e6) * rt["in"] + (out / 1e6) * rt["out"] + (w5 / 1e6) * rt["in"] * CACHE_WRITE_5M \
             + (w1 / 1e6) * rt["in"] * CACHE_WRITE_1H + (rd / 1e6) * rt["in"] * CACHE_READ
@@ -633,12 +636,10 @@ def _claude(root):
         m = _model_slot(by_model, model)
         for kk, v in (("input", inp), ("output", out), ("cacheWrite", cw), ("cacheRead", rd), ("total", total), ("cost", cost)):
             totals[kk] += v
-            if m is not None:
-                m[kk] += v
+            m[kk] += v
         totals["messages"] += 1
-        if m is not None:
-            m["messages"] += 1
-        if model not in CLAUDE_PRICES and model not in _PROTO:
+        m["messages"] += 1
+        if price is None:
             unknown += total
         split["sub" if sub else "main"] += total
         if sub and agent is not None:
@@ -688,6 +689,7 @@ def _codex(root):
                 continue
             pt = pg("type")
             if pt == "agent_message":
+                # collect.mjs는 --since·--until 기간 안의 응답만 세요(PR #3). 여기는 기간이 없어서(늘 전체) 모두가 기간 안이에요.
                 totals["messages"] += 1
                 continue
             info = pg("info")
@@ -714,7 +716,7 @@ def _codex(root):
             cached = _jsmax(0.0, _jsmin(d_ca, d_in))
             uncached = d_in - cached
             long = (lt or type(lt) in _OBJ) and _tonum(_get(lt, "input_tokens")) > LONG_CTX   # 272K 넘는 요청 할증
-            rt = _price(CODEX_PRICES, _str(model), CODEX_FALLBACK)
+            rt = CODEX_PRICES.get(_str(model), CODEX_FALLBACK)
             cost = (uncached / 1e6) * rt["in"] * (2 if long else 1) + (cached / 1e6) * rt["cached"] * (2 if long else 1) \
                 + (d_out / 1e6) * rt["out"] * (1.5 if long else 1)
             total = d_in + d_out
@@ -722,9 +724,8 @@ def _codex(root):
             m = _model_slot(by_model, key)
             for kk, v in (("input", uncached), ("output", d_out), ("cacheRead", cached), ("total", total), ("cost", cost)):
                 totals[kk] += v
-                if m is not None:
-                    m[kk] += v
-            if key not in CODEX_PRICES and key not in _PROTO:
+                m[kk] += v
+            if key not in CODEX_PRICES:
                 unknown += total
             if day:
                 b = by_day.setdefault(day, [0.0, 0.0, 0.0])
@@ -740,13 +741,12 @@ def _codex(root):
 # tmp/<해시>/chats/ 의 신형 .jsonl(레코드 흐름: 같은 id는 교체, $set은 통째로, $rewindTo는 그 id부터 잘라요)과
 # 구형 .json(단일 문서). 같은 세션이 둘 다 있으면 .jsonl이 이겨요. tokens.input에는 cached가 들어 있어요.
 def _gemini_rate(model):
-    if model and (model in GEMINI_PRICES or model in _PROTO):
-        return GEMINI_PRICES.get(model, _NAN_RATE)
-    if model:
-        for k, p in GEMINI_PRICES.items():
-            if model.startswith(k):
-                return p
-    return GEMINI_FALLBACK
+    """이름이 똑같은 단가, 없으면 맞는 접두어 가운데 가장 긴 것('gemini-2.5-flash-lite-…'가 'gemini-2.5-flash'에
+    걸리지 않게), 그래도 없으면 기본 단가. 길이가 같은 두 접두어가 한 이름에 같이 맞을 수는 없어서 하나로 정해져요."""
+    if model and model in GEMINI_PRICES:
+        return GEMINI_PRICES[model]
+    k = max((p for p in GEMINI_PRICES if model.startswith(p)), key=len, default=None) if model else None
+    return GEMINI_PRICES[k] if k else GEMINI_FALLBACK
 
 
 # Gemini 기록은 대화 내용을 같이 담고 있어요. 셈에 쓰는 칸만 남겨 두면 로그가 커도 메모리가 늘지 않아요.
@@ -845,12 +845,10 @@ def _gemini(root):
             bm = _model_slot(by_model, model)
             for kk, v in (("input", inp), ("output", out), ("cacheRead", cached), ("total", total), ("cost", cost)):
                 totals[kk] += v
-                if bm is not None:
-                    bm[kk] += v
+                bm[kk] += v
             totals["messages"] += 1
-            if bm is not None:
-                bm["messages"] += 1
-            if model == "(gemini)" or (model not in GEMINI_PRICES and model not in _PROTO):
+            bm["messages"] += 1
+            if model == "(gemini)" or model not in GEMINI_PRICES:   # 접두어로 찾은 단가도 estimated예요(collect.mjs 그대로)
                 unknown += total
             split["sub" if kind == "subagent" else "main"] += total
             if day:

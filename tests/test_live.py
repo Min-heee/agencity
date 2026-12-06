@@ -18,7 +18,7 @@ import urllib.request
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_city import LOCAL, TMP_BASE, copy_repo, free_port   # noqa: E402
+from helpers import LOCAL, TMP_BASE, copy_repo, free_port   # noqa: E402
 from test_scene import CHROME   # noqa: E402
 
 LEAD, DEV, DES = ("local_aaaaaaaa-0000-4000-8000-00000000000%d" % i for i in (1, 2, 3))

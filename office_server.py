@@ -3,7 +3,8 @@
 
 python3 -I office_server.py   -> http://127.0.0.1:8765
 
-- 페이지(index.html), 에이전시티 도시(city.html, examples/city/, 나라 코드 목록 city/countries.json), org.json, 총괄 대화(hq/), 팀 사무실(teams/<id>/ → 각 팀 .office)만 보여 줘요. 나머지 파일은 404예요.
+- 페이지(index.html), 나라 코드 목록(city/countries.json), org.json, 총괄 대화(hq/), 팀 사무실(teams/<id>/ → 각 팀 .office)만 보여 줘요. 나머지 파일은 404예요.
+  도시는 코드하이츠(https://min-heee.github.io/codeheights/)로 옮겼어요. 예전 주소 /city.html은 쿼리를 그대로 붙여 그리로 넘겨요(302).
   index.html에는 서버를 켤 때마다 새로 만든 열쇠(token)를 넣어요.
 - 사이트에서 대표가 하는 일(말 걸기, 회의 시작·참석·빠지기·끝내기·닫기, 결재)을 받아서 파일에 적어요.
   팀 사무실의 대화 파일·회의 파일·결재 파일과 log.jsonl, 그리고 outbox/에 '전달할 메시지'를 남겨요.
@@ -37,9 +38,9 @@ python3 -I office_server.py   -> http://127.0.0.1:8765
 - 새 코드 다시 켜기: 켠 뒤에 디스크의 코드가 바뀌면(한 줄 설치를 다시 실행, git pull, 손으로 고침) /api/state의 code.changed로 알리고,
   /api/update/restart는 받지 않고 같은 도우미(--restart-only)로 끄고 다시 켜요. 페이지에는 이 서버의 버전·표시(BOOT)를 넣어요.
   code는 10초에 한 번까지 다시 보고, start.py는 /api/state?code=now로 바로 다시 보게 물어요(대개 파일 크기·시각만 봐서 가벼워요).
-- 도시에 내 건물 세우기(/api/setup/meter/*): bin/token_meter.py(token-meter collect.mjs를 옮긴 것)로 Claude·Codex·Gemini 로그의
+- 도시에 내 건물 세우기(/api/setup/meter/*): bin/token_meter.py(codeheights collect.mjs를 옮긴 것)로 Claude·Codex·Gemini 로그의
   숫자·모델 이름·날짜만 세어(대화 글은 꺼내지 않아요) 올라갈 글 그대로 보여 주고, 대표가 확인하면 내 GitHub 로그인으로 공개 gist의
-  token-meter.json만 만들거나 고쳐요. 참가 이슈는 대표가 GitHub에서 제출하고, 명단(token-meter의 members.json)을 읽어 확인해요.
+  token-meter.json만 만들거나 고쳐요. 참가 이슈는 대표가 GitHub에서 제출하고, 명단(코드하이츠의 members.json, org.json의 city.registry로 바꿀 수 있어요)을 읽어 확인해요.
   자동으로 올리기(1시간마다, 숫자가 바뀌었을 때만)는 켰을 때만(setup.json의 tokenMeter.auto)이에요.
 - 세션 만들기(/api/seat/*): 빈자리마다 claude://code/new 링크(층 폴더 + 첫 메시지)를 만들고, 새로 생긴 세션 기록을 3초마다 살펴
   자리 표시(AGC-…)가 첫 메시지에 있는 세션(첫 메시지를 아직 못 읽으면 층 폴더에서 연 세션 하나, 그 밖에는 대표가 골라요)을 그 자리에 앉혀요.
@@ -3862,7 +3863,7 @@ def api_setup_floor_order(body):
 
 # 공개 범위와 공개하기 -------------------------------------------------------
 
-COUNTRIES_FILE = os.path.join(HERE, "city", "countries.json")   # 나라 코드(ISO 3166-1 두 글자). 도시(city.html)·office_public.py·city_join.py와 같은 목록
+COUNTRIES_FILE = os.path.join(HERE, "city", "countries.json")   # 나라 코드(ISO 3166-1 두 글자). office_public.py, 코드하이츠(docs/city/countries.json)와 같은 목록
 
 
 def country_codes():
@@ -4127,16 +4128,21 @@ def api_setup_done(body):
 # 보내는 건 User-Agent(agencity/<버전>)뿐이고, 결과는 setup.json의 "update": {enabled, lastCheck, latest, skipped}에 둬요.
 # 업데이트(/api/update/run)는 bin/self_update.py를 세션을 떼어 켜요. 진행 상태는 .update/status.json, 기록은 .update/last.log.
 
-def _update_url(name, default):
-    """시험용 주소 바꾸기: https, 또는 이 컴퓨터(127.0.0.1·localhost)의 http만 받아요."""
-    v = (os.environ.get(name) or "").strip().rstrip("/")
+def _url_ok(v):
+    """https, 또는 이 컴퓨터(127.0.0.1·localhost)의 http 주소면 끝의 /를 뗀 값, 아니면 ""(쿼리·조각·빈칸이 든 값도 "")."""
+    v = (v if isinstance(v, str) else "").strip().rstrip("/")
     try:
         p = urlsplit(v)
         ok = bool(p.hostname) and not p.query and not p.fragment and not re.search(r"\s", v) and (
             p.scheme == "https" or (p.scheme == "http" and p.hostname in ("127.0.0.1", "localhost")))
     except ValueError:
         ok = False
-    return v if ok else default
+    return v if ok else ""
+
+
+def _update_url(name, default):
+    """시험용 주소 바꾸기: https, 또는 이 컴퓨터(127.0.0.1·localhost)의 http만 받아요."""
+    return _url_ok(os.environ.get(name)) or default
 
 
 UPDATE_BASE = _update_url("AGENCITY_UPDATE_BASE", "https://github.com")
@@ -4354,7 +4360,7 @@ def update_mode():
 # 새 코드 알아채기: 켤 때 코드 파일의 크기·고친 시각·내용 해시를 적어 두고(CODE_BASE), /api/state를 받으면 10초에 한 번까지 다시 봐요(code_state).
 # 크기·시각이 그대로면 그대로로 보고, 시각만 바뀐 파일은 내용을 다시 읽어 비교해요(같은 판을 다시 깔아도 바뀐 걸로 보지 않게).
 # 내 팀 정보(org.json, setup.json, teams/, hq/, outbox/)와 .update/, 켤 때 만든 index.html은 보지 않아요.
-CODE_NAMES = ("office_server.py", "office.src.html", "build.py", "start.py", "city.html", "VERSION")
+CODE_NAMES = ("office_server.py", "office.src.html", "build.py", "start.py", "VERSION")
 CODE_EVERY = 10   # start.py가 물을 때(/api/state?code=now)는 기다리지 않고 바로 다시 봐요(git pull 바로 뒤에도 안내가 맞게)
 
 
@@ -4496,7 +4502,7 @@ def update_state():
 
 def api_update_state(body):
     maybe_check(body.get("force") is True)
-    tm_maybe_auto()   # 자동으로 올리기(켰을 때만 1시간마다, 아래 token-meter 참가)
+    tm_maybe_auto()   # 자동으로 올리기(켰을 때만 1시간마다, 아래 코드하이츠 참가)
     return update_state()
 
 
@@ -4589,14 +4595,14 @@ def api_update_restart(body):
     return {"ok": True, "started": True}
 
 
-# ---------- 도시에 내 건물 세우기(token-meter 참가) ----------
-# 건물은 token-meter 명단(members.json)에 있는 사람의 공개 gist(token-meter.json) 숫자로 서요. node·gh 없이 여기서 다 해요:
-#   1) 세기(/api/setup/meter/preview): bin/token_meter.py(token-meter collect.mjs를 옮긴 것)가 뒤에서 로그의 숫자·모델 이름·날짜만 세요.
+# ---------- 도시에 내 건물 세우기(코드하이츠 참가) ----------
+# 건물은 코드하이츠 명단(members.json)에 있는 사람의 공개 gist(token-meter.json) 숫자로 서요. node·gh 없이 여기서 다 해요:
+#   1) 세기(/api/setup/meter/preview): bin/token_meter.py(codeheights collect.mjs를 옮긴 것)가 뒤에서 로그의 숫자·모델 이름·날짜만 세요.
 #      대화 글은 꺼내지 않아요. 올라갈 글(token-meter.json) 그대로와 요약을 돌려주고, 세기만 해서는 아무것도 나가지 않아요.
 #   2) 올리기(/api/setup/meter/publish, confirm과 미리보기의 digest가 있어야 해요): 내 GitHub 로그인으로 공개 gist에 token-meter.json만
 #      만들거나 고쳐요(같은 gist의 agencity.json 같은 다른 파일은 그대로). 숫자가 그대로면 고치지 않아요(gist 수정 기록은 계속 공개라서).
-#   3) 참가(/api/setup/meter/join): token-meter 참가 이슈 주소(내 gist id가 채워져 있어요). 제출은 대표가 GitHub에서 직접 눌러요.
-#   4) 명단(/api/setup/meter/status): <TOKEN_METER_BASE>members.json을 몇 분 기억해요(로그인 정보 없이 읽어요).
+#   3) 참가(/api/setup/meter/join): codeheights 참가 이슈 주소(내 gist id가 채워져 있어요). 제출은 대표가 GitHub에서 직접 눌러요.
+#   4) 명단(/api/setup/meter/status): <명단 주소(tm_base)>members.json을 몇 분 기억해요(로그인 정보 없이 읽어요).
 #      내 gist가 아직 있는지도 몇 분 기억해요. 지운 gist는 setup.json에서 빼고 다시 ‘내 숫자 세어 보기’부터 보여요.
 # 자동으로 올리기(setup.json의 tokenMeter.auto, 기본 꺼짐)는 새 버전 확인과 같은 때(/api/update/state, 페이지가 15분쯤마다 물어요) 뒤에서,
 # 로그인돼 있고 명단에 있을 때만, 1시간에 한 번까지(결재 20261024-U-10-1), 숫자가 바뀌었을 때만 명단의 그 gist를 고쳐요(새 gist는 만들지 않아요).
@@ -4605,7 +4611,10 @@ def api_update_restart(body):
 # GitHub 토큰은 어떤 답·기록에도 넣지 않아요.
 # setup.json의 tokenMeter: {gist, login, t(마지막으로 gist에 쓴 때), hash(그때 숫자의 지문), auto, hourly(1시간마다로 켬), autoAt(자동 올리기를 해 본 때), joinAt}
 
-TM_BASE = _update_url("AGENCITY_TOKEN_METER_BASE", "https://min-heee.github.io/token-meter") + "/"   # 시험용 주소는 https나 127.0.0.1의 http만
+CITY_SITE = "https://min-heee.github.io/codeheights/"   # 공개 도시(코드하이츠). 예전 주소 /city.html을 여기로 넘겨요(앱의 '도시'도 여기를 브라우저로 열어요)
+# 명단 주소(tm_base): 시험용 env AGENCITY_TOKEN_METER_BASE → org.json의 city.registry → 코드하이츠 순이에요(명세 7장).
+TM_DEFAULT_BASE = CITY_SITE.rstrip("/")   # 코드하이츠 공개 명단(members.json)이 있는 곳
+TM_ENV_BASE = _update_url("AGENCITY_TOKEN_METER_BASE", "")   # 시험용 주소는 https나 127.0.0.1의 http만. 있으면 org.json보다 먼저예요
 TM_MEMBERS_TTL = 180        # 명단은 이만큼 기억해요(초)
 TM_FRESH_GAP = 30           # fresh(새로 읽기)라도 이 초 안에 읽은 명단은 그대로 써요
 TM_FOUND_TTL = 600          # 내 gist 목록에서 찾은 것(없음도)과 내 gist가 아직 있는지는 이만큼 기억해요
@@ -4624,7 +4633,7 @@ TM_PUB = threading.Lock()   # 올리기는 한 번에 하나씩(손으로 누른
 TM_MOD = []                 # 읽어 둔 bin/token_meter.py
 TM = {"state": "idle", "seq": 0, "started": 0.0, "finished": 0.0, "login": "", "doc": None, "text": "", "digest": "",
       "summary": None, "error": "", "gist": None, "member": None, "old": False}
-TM_MEMBERS = {"at": 0.0, "failed": 0.0, "list": None}   # list: {로그인 소문자: gist id 소문자}
+TM_MEMBERS = {"at": 0.0, "failed": 0.0, "list": None, "base": ""}   # list: {로그인 소문자: gist id 소문자}, base: 읽은 명단 주소
 TM_FOUND = {"at": 0.0, "login": "", "gist": None}
 TM_ALIVE = {}               # {(로그인 소문자, gist id 소문자): (확인한 때, 아직 있는지)}
 TM_AUTO = {"running": False}
@@ -4928,10 +4937,31 @@ def tm_found(login):
         return None
 
 
-def tm_fetch_members():
+def tm_base():
+    """명단 주소(끝은 /). 시험용 env → org.json의 city.registry → 코드하이츠(TM_DEFAULT_BASE) 순이에요.
+    org.json은 부를 때마다 읽어서(org()와 같아요), 고치면 다음 명단 읽기부터 따라요. 서버를 다시 켜지 않아도 돼요.
+    registry는 https, 또는 이 컴퓨터(127.0.0.1·localhost)의 http만 받아요(쿼리·조각·빈칸·user@는 안 돼요. 끝에 ?나 #만 붙은 것도요). 꼴이 틀리면 코드하이츠예요.
+    registry는 members.json이 든 폴더예요(끝 /는 있어도 없어도 같아요). …/members.json까지 적었으면 그 파일이 든 폴더로 봐요."""
+    if TM_ENV_BASE:
+        return TM_ENV_BASE + "/"
+    try:
+        city = org().get("city")
+        reg = city.get("registry") if isinstance(city, dict) else None
+    except (OSError, ValueError, AttributeError):
+        reg = None
+    v = _url_ok(reg)
+    if not v or re.search(r"[?#@]", v):
+        return TM_DEFAULT_BASE + "/"
+    if urlsplit(v).path.endswith("/members.json"):
+        v = v[:-len("members.json")].rstrip("/")
+    return v + "/"
+
+
+def tm_fetch_members(base=None):
     """members.json을 받아 {로그인 소문자: gist id 소문자}. 못 읽으면 None. 로그인 정보(토큰)는 보내지 않아요.
+    base는 명단 주소(끝은 /, 없으면 tm_base()).
     timeout은 한 번 읽을 때마다라서, 받기는 뒤에서 하고 모두 합쳐 TM_NET_WAIT초까지만 기다려요(명단을 기다리는 다른 요청이 오래 줄 서지 않게)."""
-    url = f"{TM_BASE}members.json?t={int(time.time() * 1000)}"   # Pages 캐시를 피해요(collect.mjs와 같아요)
+    url = f"{base or tm_base()}members.json?t={int(time.time() * 1000)}"   # Pages 캐시를 피해요(collect.mjs와 같아요)
     req = urllib.request.Request(url, headers={"User-Agent": f"agencity/{VERSION}", "Accept": "application/json", "Cache-Control": "no-cache"})
     end, box = time.monotonic() + TM_NET_WAIT, {}
 
@@ -4966,18 +4996,21 @@ def tm_fetch_members():
 
 
 def tm_members(fresh=False):
-    """token-meter 명단. TM_MEMBERS_TTL초 기억하고, fresh면 TM_FRESH_GAP초보다 오래된 것은 새로 읽어요.
-    못 읽으면 30분 안의 지난 명단, 그것도 없으면 None(모름)."""
+    """코드하이츠 명단(tm_base). TM_MEMBERS_TTL초 기억하고, fresh면 TM_FRESH_GAP초보다 오래된 것은 새로 읽어요.
+    못 읽으면 30분 안의 지난 명단, 그것도 없으면 None(모름). 명단 주소가 바뀌면(org.json의 city.registry) 지난 명단은 쓰지 않아요."""
     with TM_NET:
         t = time.time()
+        base = tm_base()
         with TM_LOCK:
+            if TM_MEMBERS.get("base") != base:
+                TM_MEMBERS.update(at=0.0, failed=0.0, list=None, base=base)
             m = dict(TM_MEMBERS)
         age = t - m["at"]
         if m["list"] is not None and 0 <= age < (TM_FRESH_GAP if fresh else TM_MEMBERS_TTL):
             return m["list"]
         if m["failed"] and 0 <= t - m["failed"] < TM_FRESH_GAP:
             return m["list"] if m["list"] is not None and 0 <= age < 1800 else None
-        lst = tm_fetch_members()
+        lst = tm_fetch_members(base)
         with TM_LOCK:
             if lst is None:
                 TM_MEMBERS["failed"] = time.time()
@@ -5129,7 +5162,7 @@ def api_setup_meter_publish(body):
 
 
 def api_setup_meter_join(body):
-    """참가 신청 주소(token-meter 저장소의 참가 이슈, 내 gist id가 채워져 있어요). 제출은 대표가 GitHub에서 눌러요."""
+    """참가 신청 주소(codeheights 저장소의 참가 이슈, 내 gist id가 채워져 있어요). 제출은 대표가 GitHub에서 눌러요."""
     login = tm_login()
     gid, member, _ = tm_where(login)
     url = tm_join_url(gid) if gid else None
@@ -5206,7 +5239,7 @@ def tm_maybe_auto():
 
 # ---------- 사용량 알림 ----------
 # 켰을 때만(setup.json의 usage.enabled, 기본 꺼짐) bin/usage_meter.py를 따로 띄워 이 맥의 Claude·Codex·Gemini 로그에서 최근 사용량만 세요
-# (최근 5시간·오늘·이번 주, 도구별·층별. 작업량 = 도시 건물과 같은 셈: 캐시 읽기는 0.1). 셈은 token_meter.py의 규칙 그대로예요.
+# (최근 5시간·오늘·이번 주, 도구별·층별. 작업량: 캐시 읽기는 0.1로 세요). 셈은 token_meter.py의 규칙 그대로예요.
 # /api/state를 받으면 10분에 한 번까지 뒤에서 세고(요청은 기다리지 않아요), 한 번에 하나만 돌아요. ‘지금 세기’(/api/usage/state {now})는 20초에 한 번까지.
 # 따로 띄우는 까닭: 큰 로그를 읽어도 서버가 느려지지 않고 그 메모리가 서버에 남지 않게요.
 # 숫자는 이 메모리와 .usage/cache.json(파일마다 크기·시각, 기간 안 기록의 숫자·응답과 세션 id·작업 폴더, 0600) 하나에만 두고 어디에도 보내지 않아요.
@@ -11172,7 +11205,8 @@ class Handler(SimpleHTTPRequestHandler):
         return False
 
     def allowed(self):
-        """보여 줘도 되는 파일만: org.json, hq/, teams/<id>/ 아래(실제 팀 사무실 안)."""
+        """보여 줘도 되는 파일만: org.json, 나라 코드 목록, hq/, teams/<id>/ 아래(실제 팀 사무실 안).
+        도시 페이지(city.html, examples/city/)는 코드하이츠로 옮겨서 내주지 않아요. 깔린 폴더에 남은 옛 파일도요(install.sh는 지우지 않아요)."""
         path = self.translate_path(self.path)
         if "\0" in path:   # Python 3.9의 realpath는 널 문자를 그대로 돌려주고 뒤의 open에서 끊겨요
             return False
@@ -11180,9 +11214,9 @@ class Handler(SimpleHTTPRequestHandler):
         # 로그인 토큰이 있는 설정 폴더는 어떤 링크로 와도 안 돼요
         if real in SECRET_FILES or any(under(real, d) and not under(HERE, d) for d in SECRET_DIRS):
             return False
-        if real in (os.path.join(HERE, "org.json"), os.path.join(HERE, "city.html"), COUNTRIES_FILE):
+        if real in (os.path.join(HERE, "org.json"), COUNTRIES_FILE):
             return True
-        for root in [HQ, os.path.join(HERE, "examples", "city")] + office_roots():
+        for root in [HQ] + office_roots():
             if under(real, root):
                 # 대화 사진은 전용 주소로만 내줘요. .out/은 세션이 사진을 복사해 두는 곳이라 어느 깊이든 닫아요. APFS는 대소문자를 안 가려서(CHAT-IMAGES, chat-imageſ) casefold로 봐요
                 parts = [p.casefold() for p in os.path.relpath(real, root).split(os.sep)]
@@ -11199,6 +11233,17 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+
+    def city_moved(self, query):
+        """예전 앱 안 도시 주소(/city.html)는 코드하이츠로 넘겨요(302, 쿼리 그대로. #me 같은 조각은 브라우저가 이어 붙여요)."""
+        # 보통 쿼리는 그대로예요. 머리글에 못 넣는 글자만 %로 바꿔요. http.server는 요청 줄을 latin-1로 읽어서,
+        # %로 바꾸지 않은 UTF-8(날 한글)은 원래 바이트로 되돌린 뒤 바꿔요(그대로 quote하면 두 번 인코딩돼요)
+        q = quote(query.encode("latin-1", "replace"), safe="=&%+;,/?:@!$'()*")
+        self.send_response(302)
+        self.send_header("Location", CITY_SITE + ("?" + q if q else ""))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def end_headers(self):
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -11231,6 +11276,9 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
+        if u.path == "/city.html":
+            self.city_moved(u.query)
+            return
         if u.path == "/api/state":
             # 이 페이지(같은 주소)와 start.py·self_update.py(Origin 없음)는 전부, 다른 주소의 페이지는 버전·home만 받아요.
             # 그중 사무실 페이지가 있을 수 있는 포트의 127.0.0.1·localhost 페이지만 읽을 수 있게 허락해요(office_page_origin).
@@ -11239,7 +11287,7 @@ class Handler(SimpleHTTPRequestHandler):
             o = self.headers.get("Origin")
             hdrs = [("Vary", "Origin")]
             if o is None or o in ORIGINS:
-                gh = github_state()   # 도시 페이지가 내 건물이 없을 때 설정 → 도시로 이어 주려고 써요(아이디만)
+                gh = github_state()   # 예전 앱 안 도시 페이지가 내 건물이 없을 때 설정 → 도시로 이어 주려고 쓰던 칸이에요(아이디만). 그 페이지는 코드하이츠로 옮겼어요
                 su = load_setup()
                 res = dict(api_state(), version=VERSION, home=HOME_ID, github=gh["login"] if gh else None,
                            filling=fill_running(su))   # 빈자리 채우기 줄이 도는지(먼저 열어 둔 다른 탭도 그 줄을 보게)
@@ -11427,7 +11475,9 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json(500, {"ok": False, "error": "사진을 올리지 못했어요. 다시 보내요."})
 
     def do_HEAD(self):
-        if self.host_ok() and self.allowed():
+        if self.headers.get("Host", "") in HOSTS and urlsplit(self.path).path == "/city.html":
+            self.city_moved(urlsplit(self.path).query)
+        elif self.host_ok() and self.allowed():
             super().do_HEAD()
         elif self.headers.get("Host", "") in HOSTS:
             self.send_error(404)

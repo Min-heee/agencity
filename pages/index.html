@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>코드하이츠로 옮겼어요 · Moved to Code Heights</title>
+<!-- 예전 공개 도시(https://min-heee.github.io/agencity/)의 넘김 페이지예요. 도시는 코드하이츠로 옮겼어요.
+     주소 꼬리(?who=…&lang=…와 #me)를 그대로 붙여 넘겨요. 글꼴·스크립트를 밖에서 받지 않고, 머리의 자동 넘김(meta 태그)은 쓰지 않아요.
+     .github/workflows/city.yml이 이 파일을 index.html로 올려요. -->
+<link rel="canonical" href="https://min-heee.github.io/codeheights/">
+<meta name="description" content="에이전시티 도시는 코드하이츠로 옮겼어요. · The Agencity city moved to Code Heights.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://min-heee.github.io/codeheights/">
+<meta property="og:title" content="코드하이츠 AI 토큰 순위 · Code Heights AI token leaderboard">
+<meta property="og:description" content="에이전시티 도시는 코드하이츠로 옮겼어요. · The Agencity city moved to Code Heights.">
+<script>
+// 받은 주소 꼬리를 그대로 붙여 넘겨요(뒤로 가기에 이 페이지가 남지 않게 replace). 새 주소는 늘 코드하이츠예요
+(function () {
+  var to = 'https://min-heee.github.io/codeheights/' + location.search + location.hash;
+  location.replace(to);
+  document.addEventListener('DOMContentLoaded', function () {
+    var a = document.getElementById('go');
+    if (a) a.href = to;
+  });
+})();
+</script>
+<style>
+:root{color-scheme:dark}
+body{margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:#0B1222; color:#F2F4F8;
+  font:16px/1.6 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", system-ui, sans-serif}
+main{max-width:34rem; padding:24px}
+h1{font-size:24px; margin:0 0 8px}
+p{margin:0 0 12px; color:#C9D2E0; word-break:keep-all}
+a{color:#FFD27A; font-weight:600; word-break:break-all}
+a:focus-visible{outline:2px solid #FFD27A; outline-offset:3px}
+.en{margin-top:20px; font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>코드하이츠로 옮겼어요</h1>
+  <p>에이전시티 도시는 이제 코드하이츠예요. 저절로 넘어가지 않으면 아래 주소를 눌러요.</p>
+  <p><a id="go" href="https://min-heee.github.io/codeheights/">min-heee.github.io/codeheights</a></p>
+  <p class="en" lang="en">The Agencity city moved to Code Heights. If this page does not move on by itself, open the link above.</p>
+</main>
+</body>
+</html>

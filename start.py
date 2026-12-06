@@ -181,7 +181,7 @@ def main():
             if port_open(port):
                 break
             time.sleep(0.1)
-        print(f"· 켜졌어요: {url}   (도시: {url}city.html)")
+        print(f"· 켜졌어요: {url}   (도시: https://min-heee.github.io/codeheights/)")
         if app:
             tell_app(url)
             if stdin_is_pipe():   # 터미널이나 /dev/null이면 지켜보지 않아요

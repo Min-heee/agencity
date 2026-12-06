@@ -3,10 +3,10 @@
 python3 -I -B bin/usage_meter.py            # 내 최근 사용량 요약(기억 파일 없이 처음부터 세요. 아무것도 쓰지 않아요)
 python3 -I -B bin/usage_meter.py --count    # 서버용: 표준 입력 {"roots", "floors": [{"id", "folder"}], "cache"} → 표준 출력 JSON
 
-세는 규칙은 bin/token_meter.py(token-meter collect.mjs를 옮긴 것) 그대로예요. Claude는 한 응답을 message.id로 접고(스냅샷은 칸마다
+세는 규칙은 bin/token_meter.py(codeheights collect.mjs를 옮긴 것) 그대로예요. Claude는 한 응답을 message.id로 접고(스냅샷은 칸마다
 최대값, resume·fork 복사본도 한 번), Codex는 세션 누적값의 양수 델타, Gemini는 같은 id는 교체·$set·$rewindTo예요.
 다른 건 기간뿐이에요: 최근 5시간, 오늘(이 맥 시간대의 자정부터), 이번 주(ISO 주, 월요일 자정부터). 서머타임이 바뀌는 날에도
-자정은 그날 처음 오는 시각이에요. 작업량은 도시 건물과 같아요: 총 토큰 − 캐시 읽기 + 캐시 읽기 × 0.1.
+자정은 그날 처음 오는 시각이에요. 작업량은 총 토큰 − 캐시 읽기 + 캐시 읽기 × 0.1이에요(코드하이츠의 건물·순위는 총 토큰 그대로예요).
 token_meter와 일부러 다른 것: 시각을 못 읽은 기록은 기간에 넣지 않아요. Codex에서 NaN이 되는 줄은 그 줄만 빼요(collect.mjs는 Codex를
 통째로 빼요). Codex 세션의 앞 파일(이름에 같은 세션 id)을 기간 전에 고쳐서 열지 않았으면, 직전 누적값을 몰라 그 세션의 첫 줄은
 last_token_usage만큼만 세요(그 전 누적을 통째로 오늘 것으로 세지 않게).
@@ -37,7 +37,7 @@ TOOLS = ("claude", "codex", "gemini")
 H5 = 5 * 3600
 AHEAD = 600   # 이보다 미래 시각의 기록은 세지 않아요(시계가 틀린 기록)
 FP = 64       # 덧붙기만 했는지 볼 때 견주는 바이트(지난번에 읽은 곳 바로 앞)
-CACHE_RATE = 0.1   # 작업량: 캐시 읽기는 10분의 1로(city.html의 workOf와 같아요)
+CACHE_RATE = 0.1   # 작업량: 캐시 읽기는 10분의 1로
 
 
 def _load_tm():

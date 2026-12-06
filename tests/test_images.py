@@ -25,7 +25,7 @@ import urllib.parse
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_city import TMP_BASE, copy_repo, free_port   # noqa: E402
+from helpers import TMP_BASE, copy_repo, free_port   # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 LEAD, DEV, HAN = ("local_aaaaaaaa-0000-4000-8000-00000000000%d" % i for i in (1, 2, 3))
@@ -627,7 +627,7 @@ class Serve(Office):
         self.assertEqual(h["X-Frame-Options"], "DENY")
         self.assertIn("img-src 'self' blob: data:", self.csp("/"))
         self.assertIn("frame-ancestors 'none'", self.csp("/"))
-        self.assertNotIn("img-src", self.csp("/city.html"))                                    # 도시의 GitHub 얼굴 그림을 막지 않아요
+        self.assertEqual(self.csp("/city.html"), "frame-ancestors 'none'")                     # 예전 도시 주소는 코드하이츠로 넘기기만 해요(302, 그림 규칙 없이)
         self.assertNotIn("Cross-Origin-Resource-Policy", self.fetch("/api/state")[1])
 
     def csp(self, path):

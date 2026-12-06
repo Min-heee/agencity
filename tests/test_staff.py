@@ -31,7 +31,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_city import TMP_BASE, copy_repo, free_port   # noqa: E402
+from helpers import TMP_BASE, copy_repo, free_port   # noqa: E402
 
 LEAD, DEV, LEAD3, DEV3 = ("local_aaaaaaaa-0000-4000-8000-00000000000%d" % i for i in (1, 2, 3, 4))
 STRAY = "local_aaaaaaaa-0000-4000-8000-000000000009"   # 직원 줄에 잘못 적힌 세션 id(옛 서버가 써 넣은 것처럼)

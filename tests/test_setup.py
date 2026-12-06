@@ -26,7 +26,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from test_city import LOCAL, ROOT, TMP_BASE, copy_repo, free_port   # noqa: E402
+from helpers import LOCAL, ROOT, TMP_BASE, copy_repo, free_port   # noqa: E402
 
 
 class RecordingProxy:

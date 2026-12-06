@@ -32,7 +32,7 @@ GitHub에는 이렇게 접속해요: 앱에서 GitHub 로그인(기기 코드)�
 - 층 이름을 적지 않으면 내부 팀 이름 대신 "<n>층"으로 나가요.
 - 나라("country", 결재 20261024-U-14-1): city/countries.json 목록의 두 글자 코드만 나가요(본인이 고른 것만, 시간대로 짐작하지 않아요).
   ""는 '고르지 않음'이라 내보내지 않아요. 칸이 아예 없으면 '정한 적 없음'이라, 올릴 때 gist의 agencity.json에 이미 있는 나라
-  (설치 없이 올리는 명령 bin/city_join.py로 정했을 수 있어요)를 그대로 둬요. 다만 공개할 층이 없으면 '도시에서 내리기'라서
+  (설치 없이 올리는 명령, codeheights의 bin/city_join.py로 정했을 수 있어요)를 그대로 둬요. 다만 공개할 층이 없으면 '도시에서 내리기'라서
   정한 적 없는 나라도 같이 빼요. 고른 나라가 있으면 층이 없어도 나라는 나가요(층 없이 건물만 세운 사람도 나라 구역에 서요).
 - --expect <지문>: 앱이 보여 준 미리보기와 지금 만든 내용이 같을 때만 올려요(digest_of, 시각과 책상 상태는 빼고 봐요).
 """
@@ -232,7 +232,7 @@ def build():
 
 
 def meter_gist_saved(me):
-    """앱의 ‘도시에 내 건물 세우기’가 token-meter 숫자를 올린 gist(setup.json의 tokenMeter, 같은 아이디일 때만). 없으면 ""."""
+    """앱의 ‘도시에 내 건물 세우기’가 사용량 숫자(token-meter.json)를 올린 gist(setup.json의 tokenMeter, 같은 아이디일 때만). 없으면 ""."""
     c = load(os.path.join(HERE, "setup.json"), {})
     c = c.get("tokenMeter") if isinstance(c, dict) else None
     gist, login = (str(c.get("gist", "")), str(c.get("login", ""))) if isinstance(c, dict) else ("", "")
